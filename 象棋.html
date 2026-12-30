@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>棋类对战</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(160deg,#4a2f18 0%,#6b4423 45%,#8b5a2b 100%);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:14px;color:#3a2412;overflow-x:hidden;
+}
+
+/* ---------- 通用 ---------- */
+.hidden{display:none !important;}
+.btn{
+  background:linear-gradient(#8b5a2b,#6b4423);
+  color:#fff;border:none;border-radius:12px;padding:12px 26px;
+  font-size:17px;font-weight:700;cursor:pointer;letter-spacing:1px;
+  box-shadow:0 4px 0 #4a2f18;transition:transform .08s,box-shadow .08s;
+  font-family:inherit;
+}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #4a2f18;}
+.btn:disabled{background:linear-gradient(#b5a595,#9e8e7d);box-shadow:0 4px 0 #7d6d5c;color:#e0d4c6;cursor:not-allowed;}
+.btn:disabled:active{transform:none;box-shadow:0 4px 0 #7d6d5c;}
+.btn.small{padding:9px 16px;font-size:14px;border-radius:10px;box-shadow:0 3px 0 #4a2f18;}
+.btn.small:active{transform:translateY(2px);box-shadow:0 1px 0 #4a2f18;}
+.btn.danger{background:linear-gradient(#c0392b,#96281b);box-shadow:0 3px 0 #7a1f14;}
+.btn.danger:active{box-shadow:0 1px 0 #7a1f14;}
+.btn.big{width:min(72vw,290px);padding:18px;font-size:21px;border-radius:16px;margin:7px 0;}
+
+.screen{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:560px;}
+
+/* ---------- 弹层 ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(35,20,8,.85);
+  display:flex;align-items:center;justify-content:center;
+  z-index:100;padding:22px;
+}
+.overlay-box{
+  background:#fffdf8;border-radius:20px;padding:30px 24px;width:100%;max-width:360px;
+  text-align:center;box-shadow:0 16px 48px rgba(0,0,0,.55);
+  border:3px solid #8b5a2b;animation:pop .28s ease;
+}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.overlay-box p{font-size:18px;line-height:1.65;margin-bottom:22px;font-weight:700;color:#4a2f18;}
+#msgText{font-size:26px;margin-bottom:24px;color:#6b4423;letter-spacing:2px;}
+
+/* ---------- 菜单 ---------- */
+.title{color:#fff;font-size:34px;letter-spacing:6px;text-shadow:0 3px 10px rgba(0,0,0,.55);}
+.subtitle{color:#e8d5b8;font-size:14px;letter-spacing:3px;margin-bottom:14px;}
+.online-block{display:flex;flex-direction:column;align-items:center;margin-top:8px;}
+.coming-soon-text{color:#d8c8b0;font-size:13px;letter-spacing:5px;line-height:1.8;}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;}
+.top-actions{display:flex;gap:8px;}
+.turn-info{
+  color:#fff;font-weight:700;font-size:16px;letter-spacing:2px;
+  background:rgba(0,0,0,.3);padding:8px 20px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.18);
+}
+
+/* ---------- 棋盘 ---------- */
+.board{
+  display:grid;
+  width:min(92vw,480px);
+  border:6px solid #5a3a1e;
+  border-radius:10px;
+  overflow:hidden;
+  box-shadow:0 12px 34px rgba(0,0,0,.55);
+  user-select:none;
+}
+.chess-board{
+  grid-template-columns:repeat(8,1fr);
+  grid-template-rows:repeat(8,1fr);
+  aspect-ratio:1/1;
+}
+.xq-board{
+  grid-template-columns:repeat(9,1fr);
+  grid-template-rows:repeat(10,1fr);
+  aspect-ratio:9/10;
+  position:relative;
+}
+
+.chess-board .cell{font-size:calc((min(92vw,480px) - 12px)/8*0.72);}
+.xq-board .cell{font-size:calc((min(92vw,480px) - 12px)/9*0.64);}
+
+.cell{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;min-width:0;min-height:0;}
+.chess-board .light{background:#f5ead6;}
+.chess-board .dark{background:#b07a4a;}
+.xq-board .light{background:#f2e2c4;}
+.xq-board .dark{background:#dfc79f;}
+
+.piece{pointer-events:none;line-height:1;}
+.chess-board .piece.white{color:#fffdf5;text-shadow:0 0 2px #2b1a0c,0 2px 4px rgba(0,0,0,.45);}
+.chess-board .piece.black{color:#1e1e1e;text-shadow:0 2px 4px rgba(0,0,0,.35);}
+
+.xq-board .piece{
+  width:84%;height:84%;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 34% 28%,#fffdf6,#ecd9b4 70%,#d8bd93);
+  border:2px solid #9a6b3c;
+  box-shadow:0 3px 6px rgba(0,0,0,.4),inset 0 -2px 5px rgba(150,110,60,.35);
+  font-weight:800;
+}
+.xq-board .piece.red{color:#c0392b;border-color:#b0533f;}
+.xq-board .piece.blk{color:#232323;border-color:#7a6a55;}
+
+/* ---------- 楚河汉界 ---------- */
+.xq-river{
+  position:absolute;
+  left:0;right:0;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  pointer-events:none;
+  z-index:4;
+  font-weight:900;
+  font-size:calc((min(92vw,480px) - 12px) / 9 * 0.55);
+  color:rgba(74,47,24,.32);
+  letter-spacing:8px;
+  font-family:"KaiTi","STKaiti","Kaiti SC",serif;
+}
+.xq-river span{white-space:nowrap;}
+
+.cell.selected{box-shadow:inset 0 0 0 4px #d94a2b;}
+.cell.target::after{
+  content:'';position:absolute;width:24%;height:24%;border-radius:50%;
+  background:rgba(217,74,43,.6);
+}
+.cell.target.has-piece::after{
+  width:86%;height:86%;background:transparent;
+  border:4px solid rgba(217,74,43,.8);border-radius:50%;
+}
+
+/* ---------- 将军提示 ---------- */
+#banner{
+  position:fixed;top:0;left:0;right:0;z-index:95;
+  background:linear-gradient(#e03030,#c41616);
+  color:#fff;text-align:center;font-size:27px;font-weight:900;
+  padding:18px 0;letter-spacing:10px;text-indent:10px;
+  box-shadow:0 6px 26px rgba(0,0,0,.55);
+  transform:translateY(-110%);transition:transform .25s ease;
+}
+#banner.on{transform:translateY(0);}
+#redGlow{
+  position:fixed;inset:0;pointer-events:none;z-index:90;
+  box-shadow:inset 0 0 130px 34px rgba(220,25,25,.85);
+  opacity:0;transition:opacity .25s ease;
+}
+#redGlow.on{opacity:1;}
+
+/* ---------- 升变 ---------- */
+.promo-box{display:flex;gap:12px;justify-content:center;}
+.promo-btn{
+  width:62px;height:62px;border-radius:14px;font-size:34px;
+  background:#f7f1e6;border:2px solid #8b5a2b;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#3a2412;
+  transition:transform .1s;
+}
+.promo-btn:active{transform:scale(.93);}
+</style>
+</head>
+<body>
+
+<!-- 入场弹窗 -->
+<div id="splash" class="overlay">
+  <div class="overlay-box">
+    <p>本站完全由宁少铎制作<br>谁搬运谁18码</p>
+    <button class="btn" id="splashBtn" disabled>确定 (5)</button>
+  </div>
+</div>
+
+<!-- 主菜单 -->
+<div id="menu" class="screen hidden">
+  <h1 class="title">棋 类 对 战</h1>
+  <p class="subtitle">双 人 同 屏</p>
+  <button class="btn big" id="btnChess">国 际 象 棋</button>
+  <button class="btn big" id="btnXiangqi">中 国 象 棋</button>
+  <div class="online-block">
+    <p class="coming-soon-text">联机对战</p>
+    <p class="coming-soon-text">即将推出</p>
+    <button class="btn big" id="btnOnline" disabled>联 机 模 式</button>
+  </div>
+</div>
+
+<!-- 游戏界面 -->
+<div id="game" class="screen hidden">
+  <div class="topbar">
+    <button class="btn small" id="backBtn">← 返回</button>
+    <div class="top-actions">
+      <button class="btn small" id="undoBtn">悔棋</button>
+      <button class="btn small danger" id="resignBtn">投降</button>
+    </div>
+  </div>
+  <div class="turn-info" id="turnInfo">白方走棋</div>
+  <div id="boardWrap"></div>
+</div>
+
+<!-- 将军提示条 -->
+<div id="banner">将 军</div>
+<div id="redGlow"></div>
+
+<!-- 结算弹窗 -->
+<div id="msgOverlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div id="msgText"></div>
+    <button class="btn" id="msgBtn">确定</button>
+  </div>
+</div>
+
+<!-- 升变弹窗 -->
+<div id="promoOverlay" class="overlay hidden">
+  <div class="overlay-box">
+    <p>选择升变棋子</p>
+    <div class="promo-box" id="promoBox"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   工具
+========================================================= */
+const $ = id => document.getElementById(id);
+
+function showScreen(name){
+  $('menu').classList.toggle('hidden', name !== 'menu');
+  $('game').classList.toggle('hidden', name !== 'game');
+}
+
+/* =========================================================
+   音效系统（Web Audio API）
+========================================================= */
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e){ audioCtx = null; }
+  }
+  if(audioCtx && audioCtx.state === 'suspended'){
+    audioCtx.resume().catch(()=>{});
+  }
+}
+function tone(freq, dur, type, vol, delay){
+  if(!audioCtx) return;
+  try{
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol || 0.15, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }catch(e){}
+}
+function sfxSelect(){ tone(720, 0.05, 'sine', 0.08); }
+function sfxMove(){ tone(420, 0.09, 'triangle', 0.16); }
+function sfxCapture(){
+  tone(320, 0.10, 'sawtooth', 0.14);
+  tone(240, 0.14, 'sawtooth', 0.12, 0.05);
+}
+function sfxCheck(){
+  tone(880, 0.14, 'square', 0.16);
+  tone(880, 0.14, 'square', 0.16, 0.20);
+  tone(1100, 0.22, 'square', 0.16, 0.40);
+}
+function sfxWin(){
+  tone(523, 0.14, 'triangle', 0.18);
+  tone(659, 0.14, 'triangle', 0.18, 0.14);
+  tone(784, 0.32, 'triangle', 0.18, 0.28);
+}
+function sfxUndo(){
+  tone(360, 0.10, 'sine', 0.12);
+  tone(280, 0.12, 'sine', 0.12, 0.08);
+}
+
+/* =========================================================
+   入场弹窗：5 秒后可点击
+========================================================= */
+(function(){
+  let left = 5;
+  const btn = $('splashBtn');
+  btn.textContent = '确定 (' + left + ')';
+  const timer = setInterval(() => {
+    left--;
+    if(left <= 0){
+      clearInterval(timer);
+      btn.disabled = false;
+      btn.textContent = '确 定';
+    }else{
+      btn.textContent = '确定 (' + left + ')';
+    }
+  }, 1000);
+  btn.onclick = () => {
+    ensureAudio();
+    $('splash').classList.add('hidden');
+    showScreen('menu');
+  };
+})();
+
+/* =========================================================
+   将军提示
+========================================================= */
+let bannerTimer = null;
+function showCheckBanner(){
+  $('banner').classList.add('on');
+  $('redGlow').classList.add('on');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(hideCheckBanner, 2200);
+}
+function hideCheckBanner(){
+  clearTimeout(bannerTimer);
+  $('banner').classList.remove('on');
+  $('redGlow').classList.remove('on');
+}
+function showMsg(text){
+  $('msgText').textContent = text;
+  $('msgOverlay').classList.remove('hidden');
+}
+$('msgBtn').onclick = () => {
+  $('msgOverlay').classList.add('hidden');
+  hideCheckBanner();
+  showScreen('menu');
+};
+$('backBtn').onclick = () => {
+  hideCheckBanner();
+  showScreen('menu');
+};
+
+/* =========================================================
+   国际象棋
+========================================================= */
+const CH = {
+  wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+  bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟'
+};
+const DIRS = {
+  N:[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]],
+  B:[[-1,-1],[-1,1],[1,-1],[1,1]],
+  R:[[-1,0],[1,0],[0,-1],[0,1]],
+  K:[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]
+};
+DIRS.Q = DIRS.B.concat(DIRS.R);
+
+function inB(r,c){ return r>=0 && r<8 && c>=0 && c<8; }
+
+function initChessBoard(){
+  const b = new Array(64).fill(null);
+  const back = ['R','N','B','Q','K','B','N','R'];
+  for(let c=0;c<8;c++){
+    b[c]      = 'b' + back[c];
+    b[8 + c]  = 'bP';
+    b[48 + c] = 'wP';
+    b[56 + c] = 'w' + back[c];
+  }
+  return b;
+}
+
+function csFindKing(b,color){
+  for(let i=0;i<64;i++) if(b[i] === color + 'K') return i;
+  return -1;
+}
+
+function csIsAtt(b,r,c,by){
+  if(!inB(r,c)) return false;
+  const pr = by === 'w' ? r + 1 : r - 1;
+  if(inB(pr,c-1) && b[pr*8 + c-1] === by + 'P') return true;
+  if(inB(pr,c+1) && b[pr*8 + c+1] === by + 'P') return true;
+  for(const [dr,dc] of DIRS.N){
+    const nr=r+dr, nc=c+dc;
+    if(inB(nr,nc) && b[nr*8+nc] === by + 'N') return true;
+  }
+  for(const [dr,dc] of DIRS.K){
+    const nr=r+dr, nc=c+dc;
+    if(inB(nr,nc) && b[nr*8+nc] === by + 'K') return true;
+  }
+  for(const [dr,dc] of DIRS.R){
+    let nr=r+dr, nc=c+dc;
+    while(inB(nr,nc)){
+      const p = b[nr*8+nc];
+      if(p){ if(p[0]===by && (p[1]==='R'||p[1]==='Q')) return true; break; }
+      nr+=dr; nc+=dc;
+    }
+  }
+  for(const [dr,dc] of DIRS.B){
+    let nr=r+dr, nc=c+dc;
+    while(inB(nr,nc)){
+      const p = b[nr*8+nc];
+      if(p){ if(p[0]===by && (p[1]==='B'||p[1]==='Q')) return true; break; }
+      nr+=dr; nc+=dc;
+    }
+  }
+  return false;
+}
+
+function pushPawn(moves, from, to, promo){
+  if(promo){
+    for(const q of ['Q','R','B','N']) moves.push({from, to, promo:q});
+  }else{
+    moves.push({from, to});
+  }
+}
+
+function csGenPseudo(st, color){
+  const b = st.board, moves = [];
+  const enemy = color === 'w' ? 'b' : 'w';
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const from = r*8 + c;
+      const p = b[from];
+      if(!p || p[0] !== color) continue;
+      const t = p[1];
+
+      if(t === 'P'){
+        const dir = color === 'w' ? -1 : 1;
+        const startRow = color === 'w' ? 6 : 1;
+        const promoRow = color === 'w' ? 0 : 7;
+        const r1 = r + dir;
+        if(inB(r1,c) && !b[r1*8 + c]){
+          pushPawn(moves, from, r1*8 + c, r1 === promoRow);
+          const r2 = r + 2*dir;
+          if(r === startRow && !b[r2*8 + c]){
+            moves.push({from, to: r2*8 + c, flag:'double'});
+          }
+        }
+        for(const dc of [-1,1]){
+          const cc = c + dc;
+          if(!inB(r1,cc)) continue;
+          const to = r1*8 + cc;
+          const tgt = b[to];
+          if(tgt && tgt[0] === enemy){
+            pushPawn(moves, from, to, r1 === promoRow);
+          }else if(!tgt && st.ep === to){
+            /* 吃过路兵：确认被吃的兵确实存在且位置正确 */
+            const capturedIdx = color === 'w' ? to + 8 : to - 8;
+            if(b[capturedIdx] === enemy + 'P'){
+              moves.push({from, to, flag:'ep'});
+            }
+          }
+        }
+      }
+      else if(t === 'N'){
+        for(const [dr,dc] of DIRS.N){
+          const nr=r+dr, nc=c+dc;
+          if(!inB(nr,nc)) continue;
+          const tgt = b[nr*8+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*8+nc});
+        }
+      }
+      else if(t === 'B' || t === 'R' || t === 'Q'){
+        const dirs = t === 'B' ? DIRS.B : (t === 'R' ? DIRS.R : DIRS.Q);
+        for(const [dr,dc] of dirs){
+          let nr=r+dr, nc=c+dc;
+          while(inB(nr,nc)){
+            const to = nr*8 + nc;
+            const tgt = b[to];
+            if(!tgt) moves.push({from, to});
+            else{
+              if(tgt[0] === enemy) moves.push({from, to});
+              break;
+            }
+            nr+=dr; nc+=dc;
+          }
+        }
+      }
+      else if(t === 'K'){
+        for(const [dr,dc] of DIRS.K){
+          const nr=r+dr, nc=c+dc;
+          if(!inB(nr,nc)) continue;
+          const tgt = b[nr*8+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*8+nc});
+        }
+        /* ---- 王车易位 ---- */
+        const homeRow = color === 'w' ? 7 : 0;
+        if(r === homeRow && c === 4){
+          // 王翼
+          if(st.castling[color+'K'] &&
+             b[homeRow*8 + 7] === color + 'R' &&
+             !b[homeRow*8 + 5] && !b[homeRow*8 + 6]){
+            if(!csIsAtt(b,homeRow,4,enemy) &&
+               !csIsAtt(b,homeRow,5,enemy) &&
+               !csIsAtt(b,homeRow,6,enemy)){
+              moves.push({from, to: homeRow*8 + 6, flag:'castle'});
+            }
+          }
+          // 后翼
+          if(st.castling[color+'Q'] &&
+             b[homeRow*8 + 0] === color + 'R' &&
+             !b[homeRow*8 + 1] && !b[homeRow*8 + 2] && !b[homeRow*8 + 3]){
+            if(!csIsAtt(b,homeRow,4,enemy) &&
+               !csIsAtt(b,homeRow,3,enemy) &&
+               !csIsAtt(b,homeRow,2,enemy)){
+              moves.push({from, to: homeRow*8 + 2, flag:'castle'});
+            }
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function csApply(st, m){
+  const prev = {
+    board: st.board,
+    castling: Object.assign({}, st.castling),
+    ep: st.ep,
+    halfmove: st.halfmove,
+    turn: st.turn
+  };
+  const b = st.board.slice();
+  const p = b[m.from];
+  const color = p[0];
+
+  b[m.from] = null;
+  let cap = b[m.to];
+
+  if(m.flag === 'ep'){
+    const capIdx = m.to + (color === 'w' ? 8 : -8);
+    cap = b[capIdx];
+    b[capIdx] = null;
+  }
+
+  b[m.to] = m.promo ? color + m.promo : p;
+
+  /* ---- 王车易位：修复车被吃掉的 bug ---- */
+  if(m.flag === 'castle'){
+    if(m.to === m.from + 2){
+      // 王翼：车从 h 到 f
+      b[m.from + 1] = b[m.from + 3];
+      b[m.from + 3] = null;
+    }else{
+      // 后翼：车从 a 到 d
+      b[m.from - 1] = b[m.from - 4];
+      b[m.from - 4] = null;
+    }
+  }
+
+  if(p[1] === 'K'){
+    st.castling[color + 'K'] = false;
+    st.castling[color + 'Q'] = false;
+  }
+  if(m.from === 56 || m.to === 56) st.castling.wQ = false;
+  if(m.from === 63 || m.to === 63) st.castling.wK = false;
+  if(m.from === 0  || m.to === 0)  st.castling.bQ = false;
+  if(m.from === 7  || m.to === 7)  st.castling.bK = false;
+
+  st.ep = (m.flag === 'double') ? (m.from + m.to) / 2 : null;
+  st.halfmove = (p[1] === 'P' || cap) ? 0 : st.halfmove + 1;
+  st.board = b;
+  st.turn = color === 'w' ? 'b' : 'w';
+  st.history.push({prev, move:m});
+  return cap;
+}
+
+function csUndoMove(st){
+  const h = st.history.pop();
+  if(!h) return false;
+  st.board    = h.prev.board;
+  st.castling = h.prev.castling;
+  st.ep       = h.prev.ep;
+  st.halfmove = h.prev.halfmove;
+  st.turn     = h.prev.turn;
+  return true;
+}
+
+function csLegalMoves(st, color){
+  const out = [];
+  const enemy = color === 'w' ? 'b' : 'w';
+  for(const m of csGenPseudo(st, color)){
+    csApply(st, m);
+    const kp = csFindKing(st.board, color);
+    const bad = (kp >= 0) && csIsAtt(st.board, Math.floor(kp/8), kp%8, enemy);
+    csUndoMove(st);
+    if(!bad) out.push(m);
+  }
+  return out;
+}
+
+/* ---- 国际象棋界面状态 ---- */
+let csState = null, csSel = null, csTargets = [], csLegalAll = [], csGameOver = false;
+
+function renderChess(){
+  const wrap = $('boardWrap');
+  wrap.innerHTML = '';
+  const board = document.createElement('div');
+  board.className = 'board chess-board';
+  const b = csState.board;
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const i = r*8 + c;
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + ((r+c)%2 === 0 ? 'light' : 'dark');
+      const p = b[i];
+      if(p){
+        const sp = document.createElement('span');
+        sp.className = 'piece ' + (p[0] === 'w' ? 'white' : 'black');
+        sp.textContent = CH[p];
+        cell.appendChild(sp);
+      }
+      if(csSel === i) cell.classList.add('selected');
+      if(csTargets.indexOf(i) >= 0){
+        cell.classList.add('target');
+        if(p) cell.classList.add('has-piece');
+      }
+      cell.addEventListener('click', () => onChessClick(i));
+      board.appendChild(cell);
+    }
+  }
+  wrap.appendChild(board);
+}
+
+function updateTurnInfo(){
+  if(currentGame === 'chess' && csState){
+    $('turnInfo').textContent = csState.turn === 'w' ? '白方走棋' : '黑方走棋';
+  }else if(currentGame === 'xq' && xqState){
+    $('turnInfo').textContent = xqState.turn === 'r' ? '红方走棋' : '黑方走棋';
+  }
+}
+
+function onChessClick(i){
+  if(csGameOver) return;
+  if(csSel !== null && csTargets.indexOf(i) >= 0){
+    const ms = csLegalAll.filter(m => m.from === csSel && m.to === i);
+    if(!ms.length) return;
+    if(ms.length > 1 && ms[0].promo){
+      showPromotion(ms);
+      return;
+    }
+    doChessMove(ms[0]);
+    return;
+  }
+  const p = csState.board[i];
+  if(p && p[0] === csState.turn){
+    csSel = i;
+    csTargets = csLegalAll.filter(m => m.from === i).map(m => m.to);
+    sfxSelect();
+    renderChess();
+  }else{
+    csSel = null; csTargets = [];
+    renderChess();
+  }
+}
+
+function showPromotion(moves){
+  const box = $('promoBox');
+  box.innerHTML = '';
+  const color = csState.turn;
+  for(const q of ['Q','R','B','N']){
+    const btn = document.createElement('button');
+    btn.className = 'promo-btn';
+    btn.textContent = CH[color + q];
+    btn.onclick = () => {
+      $('promoOverlay').classList.add('hidden');
+      const mv = moves.find(m => m.promo === q);
+      if(mv) doChessMove(mv);
+    };
+    box.appendChild(btn);
+  }
+  $('promoOverlay').classList.remove('hidden');
+}
+
+function doChessMove(m){
+  const cap = csApply(csState, m);
+  csSel = null; csTargets = [];
+  renderChess();
+  updateTurnInfo();
+  if(cap) sfxCapture(); else sfxMove();
+  evaluateChess();
+}
+
+function evaluateChess(){
+  const next = csState.turn;
+  const enemy = next === 'w' ? 'b' : 'w';
+  csLegalAll = csLegalMoves(csState, next);
+  const kp = csFindKing(csState.board, next);
+  const inCheck = kp >= 0 && csIsAtt(csState.board, Math.floor(kp/8), kp%8, enemy);
+
+  if(csLegalAll.length === 0){
+    csGameOver = true;
+    sfxWin();
+    if(inCheck){
+      showMsg(enemy === 'w' ? '白方获胜' : '黑方获胜');
+    }else{
+      showMsg('和棋');
+    }
+    return;
+  }
+  if(inCheck){ sfxCheck(); showCheckBanner(); }
+  else hideCheckBanner();
+}
+
+function startChess(){
+  currentGame = 'chess';
+  showScreen('game');
+  hideCheckBanner();
+  csState = {
+    board: initChessBoard(),
+    turn: 'w',
+    castling: {wK:true, wQ:true, bK:true, bQ:true},
+    ep: null,
+    halfmove: 0,
+    history: []
+  };
+  csSel = null; csTargets = []; csGameOver = false;
+  csLegalAll = csLegalMoves(csState, 'w');
+  renderChess();
+  updateTurnInfo();
+}
+
+function chessUndo(){
+  if(csGameOver) return;
+  if(!csState.history.length) return;
+  csUndoMove(csState);
+  csSel = null; csTargets = [];
+  csLegalAll = csLegalMoves(csState, csState.turn);
+  hideCheckBanner();
+  sfxUndo();
+  renderChess();
+  updateTurnInfo();
+}
+
+function chessResign(){
+  if(csGameOver) return;
+  const loser = csState.turn;
+  csGameOver = true;
+  sfxWin();
+  showMsg(loser === 'w' ? '黑方获胜' : '白方获胜');
+}
+
+/* =========================================================
+   中国象棋
+========================================================= */
+const XQ = {
+  rK:'帅', rA:'仕', rB:'相', rN:'马', rR:'车', rC:'炮', rP:'兵',
+  bK:'将', bA:'士', bB:'象', bN:'马', bR:'车', bC:'炮', bP:'卒'
+};
+
+const XQ_INIT = [
+  'bR','bN','bB','bA','bK','bA','bB','bN','bR',
+  null,null,null,null,null,null,null,null,null,
+  null,'bC',null,null,null,null,null,'bC',null,
+  'bP',null,'bP',null,'bP',null,'bP',null,'bP',
+  null,null,null,null,null,null,null,null,null,
+  null,null,null,null,null,null,null,null,null,
+  'rP',null,'rP',null,'rP',null,'rP',null,'rP',
+  null,'rC',null,null,null,null,null,'rC',null,
+  null,null,null,null,null,null,null,null,null,
+  'rR','rN','rB','rA','rK','rA','rB','rN','rR'
+];
+
+function inXQ(r,c){ return r>=0 && r<10 && c>=0 && c<9; }
+function inPalace(r,c,color){
+  if(c < 3 || c > 5) return false;
+  return color === 'r' ? (r >= 7 && r <= 9) : (r >= 0 && r <= 2);
+}
+
+function xqFindKing(b,color){
+  for(let i=0;i<90;i++) if(b[i] === color + 'K') return i;
+  return -1;
+}
+
+function xqKingsFacing(b){
+  let rk = -1, bk = -1;
+  for(let i=0;i<90;i++){
+    if(b[i] === 'rK') rk = i;
+    else if(b[i] === 'bK') bk = i;
+  }
+  if(rk < 0 || bk < 0) return false;
+  const rc = rk % 9, bc = bk % 9;
+  if(rc !== bc) return false;
+  const r1 = Math.floor(rk/9), r2 = Math.floor(bk/9);
+  const lo = Math.min(r1,r2), hi = Math.max(r1,r2);
+  for(let r = lo + 1; r < hi; r++){
+    if(b[r*9 + rc]) return false;
+  }
+  return true;
+}
+
+function xqGenPseudo(st, color){
+  const b = st.board, moves = [];
+  const enemy = color === 'r' ? 'b' : 'r';
+
+  for(let r=0;r<10;r++){
+    for(let c=0;c<9;c++){
+      const from = r*9 + c;
+      const p = b[from];
+      if(!p || p[0] !== color) continue;
+      const t = p[1];
+
+      if(t === 'K'){
+        for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+          const nr=r+dr, nc=c+dc;
+          if(!inXQ(nr,nc) || !inPalace(nr,nc,color)) continue;
+          const tgt = b[nr*9+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+        }
+      }
+      else if(t === 'A'){
+        for(const [dr,dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]){
+          const nr=r+dr, nc=c+dc;
+          if(!inXQ(nr,nc) || !inPalace(nr,nc,color)) continue;
+          const tgt = b[nr*9+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+        }
+      }
+      else if(t === 'B'){
+        for(const [dr,dc] of [[-2,-2],[-2,2],[2,-2],[2,2]]){
+          const nr=r+dr, nc=c+dc;
+          if(!inXQ(nr,nc)) continue;
+          if(color === 'r' && nr < 5) continue;
+          if(color === 'b' && nr > 4) continue;
+          if(b[(r+dr/2)*9 + (c+dc/2)]) continue;
+          const tgt = b[nr*9+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+        }
+      }
+      else if(t === 'N'){
+        const legs = [
+          [-2,-1,-1,0],[-2,1,-1,0],[2,-1,1,0],[2,1,1,0],
+          [-1,-2,0,-1],[1,-2,0,-1],[-1,2,0,1],[1,2,0,1]
+        ];
+        for(const [dr,dc,lr,lc] of legs){
+          const nr=r+dr, nc=c+dc;
+          if(!inXQ(nr,nc)) continue;
+          if(b[(r+lr)*9 + (c+lc)]) continue;
+          const tgt = b[nr*9+nc];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+        }
+      }
+      else if(t === 'R'){
+        for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+          let nr=r+dr, nc=c+dc;
+          while(inXQ(nr,nc)){
+            const tgt = b[nr*9+nc];
+            if(!tgt) moves.push({from, to: nr*9+nc});
+            else{
+              if(tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+              break;
+            }
+            nr+=dr; nc+=dc;
+          }
+        }
+      }
+      else if(t === 'C'){
+        for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+          let nr=r+dr, nc=c+dc, jumped = false;
+          while(inXQ(nr,nc)){
+            const tgt = b[nr*9+nc];
+            if(!jumped){
+              if(!tgt) moves.push({from, to: nr*9+nc});
+              else jumped = true;
+            }else{
+              if(tgt){
+                if(tgt[0] === enemy) moves.push({from, to: nr*9+nc});
+                break;
+              }
+            }
+            nr+=dr; nc+=dc;
+          }
+        }
+      }
+      else if(t === 'P'){
+        const dir = color === 'r' ? -1 : 1;
+        const nr = r + dir;
+        if(inXQ(nr,c)){
+          const tgt = b[nr*9+c];
+          if(!tgt || tgt[0] === enemy) moves.push({from, to: nr*9+c});
+        }
+        /* 兵/卒过河后可左右移动：红方过河 = r <= 4，黑方过河 = r >= 5 */
+        const crossed = color === 'r' ? (r <= 4) : (r >= 5);
+        if(crossed){
+          for(const dc of [-1,1]){
+            const nc = c + dc;
+            if(!inXQ(r,nc)) continue;
+            const tgt = b[r*9+nc];
+            if(!tgt || tgt[0] === enemy) moves.push({from, to: r*9+nc});
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function xqAttacked(b, r, c, by){
+  const ms = xqGenPseudo({board:b}, by);
+  const target = r*9 + c;
+  for(const m of ms) if(m.to === target) return true;
+  return false;
+}
+
+function xqLegalMoves(st, color){
+  const out = [];
+  const enemy = color === 'r' ? 'b' : 'r';
+  for(const m of xqGenPseudo(st, color)){
+    const b = st.board.slice();
+    b[m.to] = b[m.from];
+    b[m.from] = null;
+    if(xqKingsFacing(b)) continue;
+    const kp = xqFindKing(b, color);
+    if(kp < 0) continue;
+    if(xqAttacked(b, Math.floor(kp/9), kp%9, enemy)) continue;
+    out.push(m);
+  }
+  return out;
+}
+
+function xqApply(st, m){
+  const prev = {board: st.board, turn: st.turn};
+  const b = st.board.slice();
+  const cap = b[m.to];
+  b[m.to] = b[m.from];
+  b[m.from] = null;
+  st.board = b;
+  st.turn = st.turn === 'r' ? 'b' : 'r';
+  st.history.push({prev, move:m});
+  return cap;
+}
+
+function xqUndoMove(st){
+  const h = st.history.pop();
+  if(!h) return false;
+  st.board = h.prev.board;
+  st.turn  = h.prev.turn;
+  return true;
+}
+
+/* ---- 中国象棋界面状态 ---- */
+let xqState = null, xqSel = null, xqTargets = [], xqLegalAll = [], xqGameOver = false;
+
+function renderXQ(){
+  const wrap = $('boardWrap');
+  wrap.innerHTML = '';
+  const board = document.createElement('div');
+  board.className = 'board xq-board';
+  const b = xqState.board;
+  for(let r=0;r<10;r++){
+    for(let c=0;c<9;c++){
+      const i = r*9 + c;
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + ((r+c)%2 === 0 ? 'light' : 'dark');
+      const p = b[i];
+      if(p){
+        const sp = document.createElement('span');
+        sp.className = 'piece ' + (p[0] === 'r' ? 'red' : 'blk');
+        sp.textContent = XQ[p];
+        cell.appendChild(sp);
+      }
+      if(xqSel === i) cell.classList.add('selected');
+      if(xqTargets.indexOf(i) >= 0){
+        cell.classList.add('target');
+        if(p) cell.classList.add('has-piece');
+      }
+      cell.addEventListener('click', () => onXQClick(i));
+      board.appendChild(cell);
+    }
+  }
+  /* 楚河汉界 */
+  const river = document.createElement('div');
+  river.className = 'xq-river';
+  river.innerHTML = '<span>楚 河</span><span>汉 界</span>';
+  board.appendChild(river);
+
+  wrap.appendChild(board);
+}
+
+function onXQClick(i){
+  if(xqGameOver) return;
+  if(xqSel !== null && xqTargets.indexOf(i) >= 0){
+    const ms = xqLegalAll.filter(m => m.from === xqSel && m.to === i);
+    if(ms.length) doXQMove(ms[0]);
+    return;
+  }
+  const p = xqState.board[i];
+  if(p && p[0] === xqState.turn){
+    xqSel = i;
+    xqTargets = xqLegalAll.filter(m => m.from === i).map(m => m.to);
+    sfxSelect();
+    renderXQ();
+  }else{
+    xqSel = null; xqTargets = [];
+    renderXQ();
+  }
+}
+
+function doXQMove(m){
+  const cap = xqApply(xqState, m);
+  xqSel = null; xqTargets = [];
+  renderXQ();
+  updateTurnInfo();
+  if(cap) sfxCapture(); else sfxMove();
+  evaluateXQ();
+}
+
+function evaluateXQ(){
+  const next = xqState.turn;
+  const enemy = next === 'r' ? 'b' : 'r';
+  xqLegalAll = xqLegalMoves(xqState, next);
+  const kp = xqFindKing(xqState.board, next);
+  const inCheck = kp >= 0 && xqAttacked(xqState.board, Math.floor(kp/9), kp%9, enemy);
+
+  if(xqLegalAll.length === 0){
+    xqGameOver = true;
+    sfxWin();
+    showMsg(enemy === 'r' ? '红方获胜' : '黑方获胜');
+    return;
+  }
+  if(inCheck){ sfxCheck(); showCheckBanner(); }
+  else hideCheckBanner();
+}
+
+function startXQ(){
+  currentGame = 'xq';
+  showScreen('game');
+  hideCheckBanner();
+  xqState = {board: XQ_INIT.slice(), turn:'r', history:[]};
+  xqSel = null; xqTargets = []; xqGameOver = false;
+  xqLegalAll = xqLegalMoves(xqState, 'r');
+  renderXQ();
+  updateTurnInfo();
+}
+
+function xqUndo(){
+  if(xqGameOver) return;
+  if(!xqState.history.length) return;
+  xqUndoMove(xqState);
+  xqSel = null; xqTargets = [];
+  xqLegalAll = xqLegalMoves(xqState, xqState.turn);
+  hideCheckBanner();
+  sfxUndo();
+  renderXQ();
+  updateTurnInfo();
+}
+
+function xqResign(){
+  if(xqGameOver) return;
+  const loser = xqState.turn;
+  xqGameOver = true;
+  sfxWin();
+  showMsg(loser === 'r' ? '黑方获胜' : '红方获胜');
+}
+
+/* =========================================================
+   全局控制
+========================================================= */
+let currentGame = null;
+
+$('btnChess').onclick   = startChess;
+$('btnXiangqi').onclick = startXQ;
+
+$('undoBtn').onclick = () => {
+  if(currentGame === 'chess') chessUndo();
+  else if(currentGame === 'xq') xqUndo();
+};
+
+$('resignBtn').onclick = () => {
+  if(currentGame === 'chess') chessResign();
+  else if(currentGame === 'xq') xqResign();
+};
+</script>
+</body>
+</html>
